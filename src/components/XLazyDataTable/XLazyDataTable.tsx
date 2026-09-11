@@ -72,6 +72,19 @@ export type XMultilineRenderType = "singleLine" | "fewLines" | "allLines";
 export type XOpenFormForInsert = (initValues?: object, onSaveOrCancel?: XOnSaveOrCancelProp, form?: JSX.Element) => void;
 export type XOpenFormForUpdate = (id: number, onSaveOrCancel?: XOnSaveOrCancelProp, form?: JSX.Element) => void;
 
+// selectedRow is here in order to enable to copy some attributes from selected row into new row (selectedRow is null if no row is selected)
+// filters are here in order to enable init some attributes of new row from filters values (if needed)
+// function openFormForInsert can be used to open form from the body of the onAddRow method (no need to implement the whole boilerplate for opening form, it iś shortcut back into the framework)
+export type XOnAddRowFn = (selectedRow: any | null, filters: DataTableFilterMeta, openFormForInsert: XOpenFormForInsert) => void;
+
+export interface XAddRowButton {
+    key?: string;
+    icon?: IconType<ButtonProps>;
+    label: string;
+    onClick: XOnAddRowFn;
+    style?: React.CSSProperties;
+}
+
 export type XAppButtonForRowOnClick = (selectedRow: any, findParam: FindParam) => void; // findParam - query info for current filtered rows (can be used to run function over filtered rows)
 
 export interface XAppButtonForRow {
@@ -163,9 +176,8 @@ export interface XLazyDataTableProps {
     shrinkWidth?: boolean; // default true - ak je true, nerozsiruje stlpce na viac ako je ich explicitna sirka (nevznikaju "siroke" tabulky na celu dlzku parent elementu)
     onResetTable?: () => void; // zavola sa pri kliknuti na button resetTable (Reset filter)
     editForm?: JSX.Element; // form for editing of the selected row and for adding new row; using this prop creates add row button and edit row button (if they are not suppressed by props onAddRow or onEdit)
-    onAddRow?: ((filters: DataTableFilterMeta, openFormForInsert: XOpenFormForInsert) => void) | false; // creates add row button (or overrides default add row function used by editForm); if false, no add row button is created
-                                                            // filters are here in order to enable init some attributes of new row from filters values (if needed)
-                                                            // function openFormForInsert can be used to open form from the body of the onAddRow method (no need to implement the whole boilerplate for opening form, it iś shortcut back into the framework)
+    onAddRow?: XOnAddRowFn | XAddRowButton[] | false; // creates add row button (or overrides default add row function used by editForm); if false, no add row button is created
+                                                        // array form (like appButtonsForRow) renders multiple add buttons instead of the standard "Add" button
     onEdit?: ((selectedRow: any, openFormForUpdate: XOpenFormForUpdate) => void) | false; // creates edit row button (or overrides default edit function used by editForm); if false, no edit row button is created
                                                             // function openFormForUpdate can be used to open form from the body of the onEditRow method (no need to implement the whole boilerplate for opening form, it iś shortcut back into the framework)
         // -> TODO - rename to onEditRow
@@ -934,7 +946,7 @@ export const XLazyDataTable = forwardRef<XLazyDataTableRef, XLazyDataTableProps>
         //console.log("zavolany onClickAddRow");
 
         if (typeof props.onAddRow === 'function') {
-            props.onAddRow(filters, openFormForInsert);
+            props.onAddRow(selectedRow, filters, openFormForInsert);
         }
         else if (props.editForm !== undefined && props.onAddRow !== false) {
             openFormForInsert();
@@ -1698,6 +1710,18 @@ export const XLazyDataTable = forwardRef<XLazyDataTableRef, XLazyDataTableProps>
         }
     );
 
+    let addRowButton: React.ReactNode = null;
+    if (props.onAddRow !== false && props.searchBrowseParams === undefined) { // onAddRow is not off (false) and browse is not in search mode
+        if (Array.isArray(props.onAddRow)) {
+            // more add row buttons
+            addRowButton = props.onAddRow.map((xAppButton: XAddRowButton) => <XButton key={xAppButton.key} icon={xAppButton.icon ?? "pi pi-plus"} label={xAppButton.label} onClick={() => xAppButton.onClick(selectedRow, filters, openFormForInsert)} style={xAppButton.style}/>);
+        }
+        else if (props.editForm !== undefined || typeof props.onAddRow === 'function') {
+            // either editForm or onAddRow (custom add row) used
+            addRowButton = <XButton key="addRow" icon="pi pi-plus" label={xLocaleOption('addRow')} onClick={onClickAddRow}/>;
+        }
+    }
+
     // align-items-center centruje vertikalne (posuva smerom dolu do stredu)
     // x-lazy-datatable-label-right-compensation - vyvazuje label, aby item-y v strede isli aspon priblizne do stredu
     return (
@@ -1743,7 +1767,7 @@ export const XLazyDataTable = forwardRef<XLazyDataTableRef, XLazyDataTableProps>
                 </DataTable>
             </div>
             <div className="flex justify-content-center">
-                {(props.onAddRow !== false && (props.editForm !== undefined || props.onAddRow !== undefined)) && props.searchBrowseParams === undefined ? <XButton key="addRow" icon="pi pi-plus" label={xLocaleOption('addRow')} onClick={onClickAddRow}/> : null}
+                {addRowButton}
                 {(props.onEdit !== false && (props.editForm !== undefined || props.onEdit !== undefined)) && props.searchBrowseParams === undefined ? <XButton key="editRow" icon="pi pi-pencil" label={xLocaleOption('editRow')} onClick={onClickEditRow}/> : null}
                 {(props.removeRow !== false && (props.removeRow !== undefined)) && props.searchBrowseParams === undefined ? <XButton key="removeRow" icon="pi pi-times" label={xLocaleOption('removeRow')} onClick={onClickRemoveRow}/> : null}
                 {exportRows ? <XButton key="exportRows" icon="pi pi-file-export" label={xLocaleOption('exportRows')} onClick={onClickExport} /> : null}
