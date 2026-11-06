@@ -20,7 +20,8 @@
   "author": "Michal Rakus",
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=22",
+    "pnpm": ">=11"
   },
   "dependencies": {
     "lodash": "^4.17.21"
