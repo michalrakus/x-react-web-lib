@@ -58,6 +58,7 @@ import * as _ from "lodash";
 import {XtDocTemplate} from "../../modules/docTemplates/xt-doc-template";
 import {XDocTemplateButton} from "../../modules/docTemplates/XDocTemplateButton";
 import {XFormDialog, XFormDialogState} from "../XFormDialog";
+import {XAuditRemovedRowsDialog} from "../XAuditRemovedRowsDialog";
 import {XContentType} from "../../serverApi/x-lib-api";
 import {XColumnToggleDialog, XColumnToggleDialogItem} from "./XColumnToggleDialog";
 
@@ -176,9 +177,11 @@ export interface XLazyDataTableProps {
     shrinkWidth?: boolean; // default true - ak je true, nerozsiruje stlpce na viac ako je ich explicitna sirka (nevznikaju "siroke" tabulky na celu dlzku parent elementu)
     onResetTable?: () => void; // zavola sa pri kliknuti na button resetTable (Reset filter)
     editForm?: JSX.Element; // form for editing of the selected row and for adding new row; using this prop creates add row button and edit row button (if they are not suppressed by props onAddRow or onEdit)
+    auditForm?: JSX.Element; // form used to display an audit snapshot (removed rows and, if not set, editForm is used); rendered only when the entity is audited
     onAddRow?: XOnAddRowFn | XAddRowButton[] | false; // creates add row button (or overrides default add row function used by editForm); if false, no add row button is created
                                                         // array form (like appButtonsForRow) renders multiple add buttons instead of the standard "Add" button
     onEdit?: ((selectedRow: any, openFormForUpdate: XOpenFormForUpdate) => void) | false; // creates edit row button (or overrides default edit function used by editForm); if false, no edit row button is created
+    editRowLabel?: string; // overrides the edit button label (default is editRow)
                                                             // function openFormForUpdate can be used to open form from the body of the onEditRow method (no need to implement the whole boilerplate for opening form, it iś shortcut back into the framework)
         // -> TODO - rename to onEditRow
     removeRow?: ((selectedRow: any) => Promise<boolean>) | boolean; // if removeRow is function or removeRow = true, then remove row button is created
@@ -478,6 +481,7 @@ export const XLazyDataTable = forwardRef<XLazyDataTableRef, XLazyDataTableProps>
     const [optionalCustomFilterAfterFiltering, setOptionalCustomFilterAfterFiltering] = useState<XOptionalCustomFilter | undefined>(optionalCustomFilter); // tak isto ako filtersAfterFiltering
     const [formDialogState, setFormDialogState] = useState<XFormDialogState>({opened: false});
     const [columnToggleDialogOpened, setColumnToggleDialogOpened] = useState<boolean>(false);
+    const [removedRowsOpened, setRemovedRowsOpened] = useState<boolean>(false);
 
     // parameter [] zabezpeci ze sa metoda zavola len po prvom renderingu (a nie po kazdej zmene stavu (zavolani setNieco()))
     useEffect(() => {
@@ -1710,6 +1714,9 @@ export const XLazyDataTable = forwardRef<XLazyDataTableRef, XLazyDataTableProps>
         }
     );
 
+    const entityAudited: boolean = XUtilsMetadataCommon.getXEntityMap()?.[props.entity]?.audited === true;
+    const auditForm: JSX.Element | undefined = props.auditForm ?? props.editForm;
+
     let addRowButton: React.ReactNode = null;
     if (props.onAddRow !== false && props.searchBrowseParams === undefined) { // onAddRow is not off (false) and browse is not in search mode
         if (Array.isArray(props.onAddRow)) {
@@ -1744,9 +1751,15 @@ export const XLazyDataTable = forwardRef<XLazyDataTableRef, XLazyDataTableProps>
                 {props.headerBodyRight}
                 {props.label && !isMobile ? <div className="x-lazy-datatable-label-right-compensation"/> : null}
                 {props.showColumnToggleButton ? [
-                    <div className="m-1"/>,
+                    <div key="columnToggleSpace" className="m-1"/>,
                     <XButtonIconSmall key="columnToggle" icon="pi pi-table" onClick={() => setColumnToggleDialogOpened(true)}
                                       tooltip={!XUtils.isMobile() ? xLocaleOption('columnToggle') : undefined}
+                                      tooltipShowDelay={!XUtils.isMobile() ? 1000 : undefined}/>
+                ] : null}
+                {entityAudited && auditForm ? [
+                    <div key="removedRowsSpace" className="m-1"/>,
+                    <XButtonIconSmall key="removedRows" icon="pi pi-trash" onClick={() => setRemovedRowsOpened(true)}
+                                      tooltip={!XUtils.isMobile() ? xLocaleOption('removedRows') : undefined}
                                       tooltipShowDelay={!XUtils.isMobile() ? 1000 : undefined}/>
                 ] : null}
             </div>
@@ -1768,7 +1781,7 @@ export const XLazyDataTable = forwardRef<XLazyDataTableRef, XLazyDataTableProps>
             </div>
             <div className="flex justify-content-center">
                 {addRowButton}
-                {(props.onEdit !== false && (props.editForm !== undefined || props.onEdit !== undefined)) && props.searchBrowseParams === undefined ? <XButton key="editRow" icon="pi pi-pencil" label={xLocaleOption('editRow')} onClick={onClickEditRow}/> : null}
+                {(props.onEdit !== false && (props.editForm !== undefined || props.onEdit !== undefined)) && props.searchBrowseParams === undefined ? <XButton key="editRow" icon="pi pi-pencil" label={props.editRowLabel ?? xLocaleOption('editRow')} onClick={onClickEditRow}/> : null}
                 {(props.removeRow !== false && (props.removeRow !== undefined)) && props.searchBrowseParams === undefined ? <XButton key="removeRow" icon="pi pi-times" label={xLocaleOption('removeRow')} onClick={onClickRemoveRow}/> : null}
                 {exportRows ? <XButton key="exportRows" icon="pi pi-file-export" label={xLocaleOption('exportRows')} onClick={onClickExport} /> : null}
                 {props.docTemplates && !isMobile && props.searchBrowseParams === undefined ? <XDocTemplateButton key="docTemplates" entity={props.entity} rowId={selectedRow ? selectedRow[dataKey] : undefined} docTemplates={typeof props.docTemplates === 'function' ? props.docTemplates : undefined}/> : null}
@@ -1777,6 +1790,10 @@ export const XLazyDataTable = forwardRef<XLazyDataTableRef, XLazyDataTableProps>
                 {props.searchBrowseParams !== undefined ? <XButton key="choose" label={xLocaleOption('chooseRow')} onClick={onClickChoose}/> : null}
                 {props.editForm != undefined ? <XFormDialog key="formDialog" dialogState={formDialogState}/> : null}
                 {exportRows ? <XExportRowsDialog key="exportRowsDialog" dialogState={exportRowsDialogState} hideDialog={() => setExportRowsDialogState({dialogOpened: false})}/> : null}
+                {removedRowsOpened && auditForm ?
+                    <XAuditRemovedRowsDialog key="removedRowsDialog" entity={props.entity} form={auditForm}
+                                             onHide={() => setRemovedRowsOpened(false)}/>
+                : null}
                 <XColumnToggleDialog key="columnToggleDialog" dialogOpened={columnToggleDialogOpened}
                                      items={createColumnToggleDialogItems()} columnToggles={columnToggles}
                                      initColumnToggles={createInitColumnToggles()}

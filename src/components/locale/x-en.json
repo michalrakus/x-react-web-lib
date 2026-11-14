@@ -7,6 +7,7 @@
     "resetColumns": "Reset columns",
     "addRow": "Add",
     "editRow": "Edit",
+    "viewRow": "View",
     "removeRow": "Remove",
     "exportRows": "Export",
     "chooseRow": "Choose",
@@ -45,6 +46,13 @@
     "dateFrom": "Date from",
     "dateTo": "Date to",
     "year": "Year",
-    "yearForAgeCalculation": "Year for age calculation"
+    "yearForAgeCalculation": "Year for age calculation",
+    "auditHistory": "Change history",
+    "removedRows": "Removed rows",
+    "auditModifDate": "Date",
+    "auditModifUser": "User",
+    "auditRemoved": "Removed",
+    "auditRowId": "Row ID",
+    "auditNoSnapshot": "No saved version exists for this row."
   }
 }

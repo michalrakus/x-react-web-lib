@@ -10,6 +10,9 @@ export interface XFormDialogState {
     initValues?: object;
     onSaveOrCancel?: XOnSaveOrCancelProp;
     form?: JSX.Element; // overrides prop form in XFormDialog
+    auditRow?: boolean;
+    auditRemovedRow?: boolean;
+    auditObject?: any;
 }
 
 export const XFormDialog = (props: {
@@ -29,7 +32,14 @@ export const XFormDialog = (props: {
         <Dialog key="dialog-form" className="x-dialog-without-header" visible={props.dialogState.opened} onHide={onHide}>
             {/* using cloneElement we add props id, initValues, onSaveOrCancel */}
             {form ? React.cloneElement(form, {
-                ref: xFormBaseRef, id: props.dialogState.id, initValues: props.dialogState.initValues, onSaveOrCancel: props.dialogState.onSaveOrCancel, isInDialog: true
+                ref: xFormBaseRef,
+                id: props.dialogState.auditRow ? undefined : props.dialogState.id,
+                initValues: props.dialogState.auditRow ? undefined : props.dialogState.initValues,
+                onSaveOrCancel: props.dialogState.onSaveOrCancel,
+                isInDialog: true,
+                auditRow: props.dialogState.auditRow,
+                auditRemovedRow: props.dialogState.auditRemovedRow,
+                auditObject: props.dialogState.auditObject
             } satisfies XFormProps/*, props.form.children*/) : null}
         </Dialog>
     );

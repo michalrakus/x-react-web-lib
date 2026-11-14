@@ -467,7 +467,7 @@ export class XUtils {
     static async removeRow(entity: string, row: any) {
         const xEntity: XEntity = XUtilsMetadataCommon.getXEntity(entity);
         const id = row[xEntity.idField];
-        await XUtils.post('removeRow', {entity: entity, id: id});
+        await XUtils.post('removeRow', {entity: entity, id: id, modifXUser: XUtils.getXToken()?.xUser});
     }
 
     // helper

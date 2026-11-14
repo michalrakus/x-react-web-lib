@@ -12,6 +12,7 @@ export interface XLocaleOptions {
     resetColumns?: string;
     addRow?: string;
     editRow?: string;
+    viewRow?: string;
     removeRow?: string;
     exportRows?: string;
     chooseRow?: string;
@@ -52,6 +53,13 @@ export interface XLocaleOptions {
     dateTo?: string;
     year?: string;
     yearForAgeCalculation?: string;
+    auditHistory?: string;
+    removedRows?: string;
+    auditModifDate?: string;
+    auditModifUser?: string;
+    auditRemoved?: string;
+    auditRowId?: string;
+    auditNoSnapshot?: string;
 }
 
 // under this key are x-locale saved inside of PrimeReact locale

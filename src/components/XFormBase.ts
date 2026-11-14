@@ -23,6 +23,9 @@ export interface XFormProps {
     onSaveOrCancel?: XOnSaveOrCancelProp; // pouziva sa pri zobrazeni formulara v dialogu (napr. v XAutoCompleteBase) - pri onSave odovzdava updatnuty/insertnuty objekt, pri onCancel odovzdava null,
                                             // pouziva sa aj pri navrate do browsu - v tejto metode sa zavola reread browsu
     isInDialog?: boolean; // flag, if form is opened in Dialog (usually true)
+    auditRow?: boolean; // true when the form shows a snapshot from x_audit_row (read only, no load and no save)
+    auditRemovedRow?: boolean; // true when the snapshot was opened from the removed-rows browse (history button stays visible)
+    auditObject?: XObject; // snapshot to display when auditRow is true
 }
 
 // class decorator ktory nastavuje property entity (dalo by sa to nastavovat v konstruktore ale decorator je menej ukecany)
@@ -109,7 +112,15 @@ export abstract class XFormBase extends Component<XFormProps> {
 
         let object: XObject;
         let operationType: OperationType.Insert | OperationType.Update;
-        if (this.props.id !== undefined) {
+        if (this.props.auditRow) {
+            if (this.props.auditObject === undefined) {
+                throw "XFormBase: auditRow is set but auditObject is missing.";
+            }
+            this.readOnly = true;
+            object = this.props.auditObject;
+            operationType = OperationType.Update;
+        }
+        else if (this.props.id !== undefined) {
             //console.log('XFormBase.componentDidMount ide nacitat objekt');
             object = await this.loadObjectLegacy(this.props.id);
             operationType = OperationType.Update;
@@ -185,6 +196,22 @@ export abstract class XFormBase extends Component<XFormProps> {
     // helper method
     isInDialog(): boolean {
         return this.props.isInDialog ?? false;
+    }
+
+    // true when this form shows a row from x_audit_row (read only)
+    isAuditRow(): boolean {
+        return this.props.auditRow === true;
+    }
+
+    // true when this snapshot was opened from the removed-rows browse
+    isRemovedAuditRow(): boolean {
+        return this.props.auditRemovedRow === true;
+    }
+
+    // false hides the history button (the entity can still be audited)
+    // override this method if the entity is audited and you want to hide the history button on some particular form
+    showAuditHistory(): boolean {
+        return true;
     }
 
     // helper method
@@ -370,6 +397,10 @@ export abstract class XFormBase extends Component<XFormProps> {
     }
 
     async onClickSave() {
+
+        if (this.isAuditRow()) {
+            return;
+        }
 
         if (!await this.validateSave()) {
             return;
