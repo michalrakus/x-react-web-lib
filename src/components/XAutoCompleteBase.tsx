@@ -441,13 +441,19 @@ export class XAutoCompleteBase extends Component<XAutoCompleteBaseProps> {
         if (object !== null) {
             // ak bol save, treba tento novy object pouzit
             this.setObjectValue(object, objectChange);
-            // ak pouzivame zoznam this.state.suggestions, tak ho rereadneme
-            // poznamka: ak pouzivame this.props.suggestions z parenta, tak si musi zoznam rereadnut parent!
             if (objectChange !== OperationType.None) {
-                // zmenil sa zaznam dobrovolnika v DB
-                // zatial len refreshneme z DB
-                // ak by bol reqest pomaly, mozme pri inserte (nove id) / update (existujuce id) upravit zoznam a usetrime tym request do DB
-                this.loadSuggestions();
+                // zmenil sa zaznam v DB - zoznam this.state.suggestions treba rereadnut
+                // poznamka: ak pouzivame this.props.suggestions z parenta, tak si musi zoznam rereadnut parent!
+                // pri lazy sa this.state.suggestions nepouziva (suggestions sa nacitavaju pri kazdom hladani)
+                const xSuggestionsLoadType: XSuggestionsLoadType = this.getXSuggestionsLoadType();
+                if (xSuggestionsLoadType === "eager") {
+                    // ak by bol reqest pomaly, mozme pri inserte (nove id) / update (existujuce id) upravit zoznam a usetrime tym request do DB
+                    this.loadSuggestions();
+                }
+                else if (xSuggestionsLoadType === "onSearchStart") {
+                    // suggestions sa nacitaju z DB pri dalsom hladani
+                    this.suggestionsLoadedForOSS = false;
+                }
             }
             // treba upravit this.state.filteredSuggestions? setli sme novy objekt, panel so suggestions by mal byt zavrety - TODO - overit
         }
