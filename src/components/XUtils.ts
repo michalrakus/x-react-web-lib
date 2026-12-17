@@ -9,7 +9,7 @@ import {
     ExportType,
     ToManyAssocExportType
 } from "../serverApi/ExportImportParam";
-import {XResponseError} from "./XResponseError";
+import {XResponseError, XResponseErrorBody} from "./XResponseError";
 import React from "react";
 import {XEnvVar} from "./XEnvVars";
 import {XError, XErrorMap} from "./XErrors";
@@ -338,6 +338,46 @@ export class XUtils {
         // poznamka: metoda fetch automaticky prida do headers 'Content-Type': 'multipart/form-data' aj s boundery
         const response = await XUtils.fetchBasic(path, {}, formData);
         return await response.json();
+    }
+
+    // the same as fetchFile, but reports upload progress - onProgress is called with the percentage of uploaded data (0 - 100)
+    // uses XMLHttpRequest because fetch api does not support upload progress
+    static async fetchFileWithProgress(path: string, jsonFieldValue: any, fileToPost: any, onProgress: (percent: number) => void): Promise<any> {
+        const formData = new FormData();
+        formData.append(
+            "jsonField",
+            XUtilsCommon.objectAsJSON(jsonFieldValue)
+        );
+        formData.append(
+            "fileField",
+            fileToPost,
+            fileToPost.name
+        );
+        const accessToken: string = await XUtils.getAccessToken();
+        return new Promise<any>((resolve, reject) => {
+            const xhr: XMLHttpRequest = new XMLHttpRequest();
+            xhr.open('POST', XUtils.getXBackendUrl() + path);
+            // XMLHttpRequest adds header 'Content-Type': 'multipart/form-data' (with boundary) automatically
+            xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+            xhr.responseType = 'json';
+            xhr.upload.onprogress = (event: ProgressEvent) => {
+                if (event.lengthComputable) {
+                    onProgress(event.loaded / event.total * 100);
+                }
+            };
+            xhr.onload = () => {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    resolve(xhr.response);
+                }
+                else {
+                    // response is null if the body is not a valid json - XResponseError always needs the body (used in showErrorMessage)
+                    const responseBody: XResponseErrorBody = xhr.response ?? {statusCode: xhr.status, message: xhr.statusText, exceptionName: ""};
+                    reject(new XResponseError(path, xhr.status, xhr.statusText, responseBody));
+                }
+            };
+            xhr.onerror = () => reject(new Error(`Http request "${path}" failed (network error).`));
+            xhr.send(formData);
+        });
     }
 
     // nepouzivana stara Basic autentifikacia
